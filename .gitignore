@@ -223,3 +223,8 @@ __marimo__/
 .streamlit/secrets.toml
 
 .omo/
+
+# Node / npm
+node_modules/
+*.tgz
+*.DS_Store
