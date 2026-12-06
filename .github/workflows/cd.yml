@@ -1,0 +1,94 @@
+name: CD
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    name: Release the package.json version
+    needs: ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+
+      - name: Look up what is already released
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Prints true for HTTP 200 and false for 404; any other status, or a failed request, stops the job.
+          exists() {
+            local code
+            code=$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' --max-time 30 --retry 3 "${@:2}" "$1")
+            case "$code" in
+              200) echo true ;;
+              404) echo false ;;
+              *) echo "::error::GET $1 returned HTTP $code" >&2; return 1 ;;
+            esac
+          }
+          name=$(node -p "require('./package.json').name")
+          version=$(node -p "require('./package.json').version")
+          tag="v$version"
+          on_npm=$(exists "https://registry.npmjs.org/$name/$version")
+          has_release=$(exists "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/releases/tags/$tag" --header "Authorization: Bearer $GH_TOKEN" --header "Accept: application/vnd.github+json")
+          dist_tag=latest
+          prerelease=false
+          case "$version" in *-*) dist_tag=next; prerelease=true ;; esac
+          echo "$tag: on npm=$on_npm, GitHub release=$has_release"
+          {
+            echo "tag=$tag"
+            echo "dist-tag=$dist_tag"
+            echo "prerelease=$prerelease"
+            echo "on-npm=$on_npm"
+            echo "has-release=$has_release"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Publish to npm
+        if: steps.plan.outputs.on-npm == 'false'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_PUBLISH_KEY }}
+          # npm provenance needs a public repository.
+          NPM_CONFIG_PROVENANCE: ${{ !github.event.repository.private }}
+          DIST_TAG: ${{ steps.plan.outputs.dist-tag }}
+        run: |
+          if [ -z "$NODE_AUTH_TOKEN" ]; then
+            echo "::error::The NPM_PUBLISH_KEY secret is not set"
+            exit 1
+          fi
+          npm publish --access public --tag "$DIST_TAG"
+
+      - name: Create the tag and GitHub release
+        if: steps.plan.outputs.has-release == 'false'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ steps.plan.outputs.tag }}
+          PRERELEASE: ${{ steps.plan.outputs.prerelease }}
+        run: gh release create "$TAG" --target "$GITHUB_SHA" --title "$TAG" --generate-notes --prerelease="$PRERELEASE"

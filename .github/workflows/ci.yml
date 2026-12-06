@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  push:
+    branches: [develop]
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  package:
+    name: Pack and load the package
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+
+      - name: Pack
+        run: |
+          mkdir -p "$RUNNER_TEMP/pack"
+          npm pack --pack-destination "$RUNNER_TEMP/pack"
+
+      - name: Install the tarball and load the plugin
+        run: |
+          # The plugin only runs `tgrep --version` here: minFiles 0 skips the file count and server false skips the index server.
+          mkdir -p "$RUNNER_TEMP/shim" "$RUNNER_TEMP/workspace" "$RUNNER_TEMP/consumer"
+          printf '#!/bin/sh\necho "tgrep 1.3.0"\n' > "$RUNNER_TEMP/shim/tgrep"
+          chmod +x "$RUNNER_TEMP/shim/tgrep"
+          cd "$RUNNER_TEMP/consumer"
+          npm init --yes > /dev/null
+          npm install --ignore-scripts --no-audit --no-fund "$RUNNER_TEMP"/pack/*.tgz
+          cat > smoke.mjs <<'EOF'
+          import assert from "node:assert/strict";
+          import { existsSync, readFileSync, realpathSync } from "node:fs";
+          import { dirname, join, sep } from "node:path";
+
+          const { default: plugin } = await import("ms-tgrep-search");
+          const tools = [];
+          const skills = [];
+          const cleanup = await plugin.setup({
+            options: { binary: process.env.TGREP_SHIM, minFiles: 0, server: false },
+            location: { directory: process.env.WORKSPACE },
+            tool: { transform: async (edit) => edit({ add: (tool) => tools.push(tool) }) },
+            skill: { transform: async (edit) => edit({ add: (skill) => skills.push(skill) }) },
+          });
+
+          assert.ok(tools.some((tool) => tool.name === "tgrep_search"), "the tgrep_search tool was not registered");
+          const skill = skills.find((candidate) => candidate.id === "ms-tgrep-search");
+          assert.ok(skill, "the ms-tgrep-search skill was not registered");
+          assert.ok(skill.description.length > 20, `the skill description was not parsed: ${skill.description}`);
+          assert.ok(realpathSync(skill.path).startsWith(realpathSync("node_modules/ms-tgrep-search") + sep), `the skill was not loaded from the installed package: ${skill.path}`);
+          for (const [, link] of readFileSync(skill.path, "utf8").matchAll(/\]\((references\/[^)#]+)\)/g)) {
+            assert.ok(existsSync(join(dirname(skill.path), link)), `${link} is linked from SKILL.md but missing from the package`);
+          }
+          await cleanup();
+          EOF
+          TGREP_SHIM="$RUNNER_TEMP/shim/tgrep" WORKSPACE="$RUNNER_TEMP/workspace" node smoke.mjs
