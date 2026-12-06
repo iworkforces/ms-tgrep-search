@@ -4,7 +4,7 @@ description: Search a local source tree efficiently with the tgrep trigram index
 license: MIT
 metadata:
   compatibility: Codex, Claude Code, OpenCode, Grok Build, and terminal-capable agents
-  tested_tgrep_version: 1.2.7
+  tested_tgrep_version: 1.3.0
 ---
 
 # tgrep Search
@@ -24,7 +24,7 @@ safe, or correct. Inspect the owning code and tests before acting on it.
 | --- | --- | --- |
 | One query or a small tree | `rg -- ...` or already-available `tgrep -- ...` | Avoid setup cost. |
 | Several queries in one task | `tgrep index ...`, then indexed searches | One bounded index amortizes repeated discovery. |
-| Long-lived terminal session with many edits | One supervised `tgrep serve ...` | A single-root server maintains a live overlay and answers multiple clients. |
+| Long-lived terminal session with many edits and a runtime that can supervise one background process | One supervised `tgrep serve ...`, which builds a missing index itself (auto-index) | A single-root server needs no separate `index` step, maintains a live overlay, and answers multiple clients. |
 | Many linked worktrees with repeated searches | Consider opt-in managed v2; read [shared worktree guidance](references/shared-worktrees.md) first | Sharing can reduce duplicate storage/build work, but adds lifecycle cost. |
 | Exact post-edit or exhaustive absence check | `rg -- ...` or `tgrep --no-index ...` | Read the current filesystem rather than a possibly stale snapshot. |
 
@@ -52,7 +52,7 @@ setup and normal authorization permits it.
    checkout, or a platform-appropriate official GitHub Release. Verify
    `tgrep --help` afterwards. Do not substitute a similarly named package or an
    unverified binary. Respect the agent's normal installation and approval
-   boundary. This guidance is checked against tgrep 1.2.7; inspect the installed
+   boundary. This guidance is checked against tgrep 1.3.0; inspect the installed
    version/help before using newer modes. Keep an existing package-manager
    installation under that manager rather than overwriting its executable.
 2. Index only the assigned workspace or another explicitly approved root. An
@@ -99,7 +99,9 @@ These builder flags apply to `index`, not `serve`. Exclude directories only when
 they are genuinely outside the assigned scope.
 
 For a long-lived coding session with many edits and searches, a supervised server
-can keep the index warm and serve multiple clients:
+can keep the index warm and serve multiple clients. It is also the auto-index
+path: with no index at the chosen path it builds one in the background (resuming
+an incomplete build), so no separate `index` step is needed:
 
 ```bash
 tgrep serve --index-path .tgrep-index .
@@ -107,12 +109,16 @@ tgrep status --index-path .tgrep-index .
 ```
 
 Start a server only when the environment can keep and later stop a background
-process. A cold or incomplete ordinary server falls back to filesystem scans
-until complete indexed coverage is available; do not interpret setup as a
-reason to retry an empty result indefinitely. `status` exposes indexing and
-hidden coverage. Completion is not a freshness guarantee: an existing server
-can serve its prior index while reconciling edits. If background processes are
-unreliable, use the on-disk index and rebuild it after relevant edits.
+process. Record its PID and end only that process when the task is over: there
+is no `stop` subcommand, and the index directory stays behind as a snapshot.
+Searches that pass the same `--index-path` find the running server on their own
+(`--stats` reports `via server`). A cold or incomplete ordinary server falls
+back to filesystem scans until complete indexed coverage is available; do not
+interpret setup as a reason to retry an empty result indefinitely. `status`
+exposes indexing and hidden coverage. Completion is not a freshness guarantee:
+an existing server can serve its prior index while reconciling edits. If
+background processes are unreliable, use the on-disk index and rebuild it after
+relevant edits.
 
 ### Search deliberately
 
@@ -142,6 +148,15 @@ tgrep --index-path .tgrep-index --json -F -- 'public contract' docs
 - Keep the command's result bounded for the receiving agent: start with a
   narrow root or `-l`, then inspect selected locations. Do not solve broad
   output by silently dropping arbitrary matches.
+- When a cap is unavoidable, prefer `--max-results N` to piping into `head`:
+  the search ends after the file in which the N-th matching line is found, and
+  that file is reported in full, so the output can run well past N lines and
+  nothing in it says the search was cut short. Treat it as a sample and narrow
+  the query instead of reading it as complete. It cannot be combined with `-l`,
+  `--files-without-match`, `-c`, `--count-matches`, `-q` or `--files`.
+  `--match-context N` prints each match with up to N characters on either
+  side (it implies `-o`), which keeps hits in minified or very long lines
+  readable.
 - Use `-q` for a yes/no check, `--files` for an indexed inventory, and
   `--json` or `--vimgrep` for location-aware automation. Preserve stderr and
   the exit code: `0` is a match, `1` is no match, and `2` is an error.
@@ -181,7 +196,7 @@ applied.
   absence in the index does not prove absence from the workspace.
 
 For other flags and mode differences, consult the
-[official CLI documentation](https://github.com/microsoft/tgrep/blob/v1.2.7/README.md)
+[official CLI documentation](https://github.com/microsoft/tgrep/blob/v1.3.0/README.md)
 rather than assuming complete ripgrep equivalence. Older binaries may reject
 the current index format; a downgrade requires rebuilding with the older
 binary, preferably in a separate index directory, not deleting shared storage.

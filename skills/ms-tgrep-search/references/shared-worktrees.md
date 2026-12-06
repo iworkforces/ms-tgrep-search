@@ -6,10 +6,10 @@ processes. Ordinary single-root `index`/`serve` remains the default. Sharing
 does not guarantee lower latency: first attachment verifies checkout contents,
 and CRLF or checkout filters can require large private overlays.
 
-This guidance targets tgrep 1.2.7. Read the official
-[managed startup example](https://github.com/microsoft/tgrep/blob/v1.2.7/README.md#managed-shared-lifecycle-opt-in),
-[policy](https://github.com/microsoft/tgrep/blob/v1.2.7/SHARED_WORKTREE_INDEXES.md#managed-policy),
-and [client contract](https://github.com/microsoft/tgrep/blob/v1.2.7/SHARED_WORKTREE_INDEXES.md#managed-client-contract)
+This guidance targets tgrep 1.3.0. Read the official
+[managed startup example](https://github.com/microsoft/tgrep/blob/v1.3.0/README.md#managed-shared-lifecycle-opt-in),
+[policy](https://github.com/microsoft/tgrep/blob/v1.3.0/SHARED_WORKTREE_INDEXES.md#managed-policy),
+and [client contract](https://github.com/microsoft/tgrep/blob/v1.3.0/SHARED_WORKTREE_INDEXES.md#managed-client-contract)
 before configuring an integration. They own request shapes, supported methods,
 budgets and recovery; this skill does not supply another client or policy schema.
 
