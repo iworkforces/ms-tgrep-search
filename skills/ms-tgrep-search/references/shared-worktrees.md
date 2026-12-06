@@ -48,8 +48,8 @@ and inspect failure receipts rather than polling indefinitely.
 
 Even `ready:true` is not an atomic current-filesystem guarantee. Verification
 can fail or be cancelled while a view remains ready; inspect verification
-outcome, not only the readiness bit. Use `tgrep --no-index` or `rg` when current
-disk contents are required, retaining the intended filters and eligibility rules.
+outcome, not only the readiness bit. Use `tgrep --no-index` when current disk
+contents are required, retaining the intended filters and eligibility rules.
 
 Metadata checks rewalk membership and read changed, hinted, or unverified files.
 Full content verification rereads every admitted file, including rewrites that

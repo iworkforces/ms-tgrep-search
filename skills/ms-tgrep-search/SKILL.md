@@ -22,11 +22,11 @@ safe, or correct. Inspect the owning code and tests before acting on it.
 
 | Situation | Use | Why |
 | --- | --- | --- |
-| One query or a small tree | `rg -- ...` or already-available `tgrep -- ...` | Avoid setup cost. |
+| One query or a small tree | Already-available `tgrep --no-index -- ...` | Avoid setup cost. |
 | Several queries in one task | `tgrep index ...`, then indexed searches | One bounded index amortizes repeated discovery. |
 | Long-lived terminal session with many edits and a runtime that can supervise one background process | One supervised `tgrep serve ...`, which builds a missing index itself (auto-index) | A single-root server needs no separate `index` step, maintains a live overlay, and answers multiple clients. |
 | Many linked worktrees with repeated searches | Consider opt-in managed v2; read [shared worktree guidance](references/shared-worktrees.md) first | Sharing can reduce duplicate storage/build work, but adds lifecycle cost. |
-| Exact post-edit or exhaustive absence check | `rg -- ...` or `tgrep --no-index ...` | Read the current filesystem rather than a possibly stale snapshot. |
+| Exact post-edit or exhaustive absence check | `tgrep --no-index -- ...` | Read the current filesystem rather than a possibly stale snapshot. |
 
 Do not start a persistent server for a short task or a non-persistent agent
 runtime. A personal or non-coding agent can use the same modes over an
@@ -35,13 +35,11 @@ applies only to repositories.
 
 ## Availability and boundaries
 
-For a small or one-off search, start with the available `rg` installation (or
-an already-available `tgrep` without setup). Both tools support `--hidden`;
-use `rg` or `tgrep --no-index` for current-filesystem searches. `--no-index` is a
-`tgrep`-only flag and must not be passed to `rg`. Do not install `tgrep`, build
-an index, or start a server merely to perform that search. Install it only when
-the user explicitly requests installation or when repeated discovery justifies
-setup and normal authorization permits it.
+For a small or one-off search, use an already-available `tgrep --no-index`,
+which scans the current filesystem without setup; it supports `--hidden`. Do not
+install `tgrep`, build an index, or start a server merely to perform that
+search. Install it only when the user explicitly requests installation or when
+repeated discovery justifies setup and normal authorization permits it.
 
 1. If indexed mode is selected and `tgrep` availability is unknown, check
    `tgrep --version` or `tgrep --help`. If installation is explicitly
@@ -128,7 +126,7 @@ prevents an accidental subcommand when searching for words such as `index` or
 
 ```bash
 # Small or one-off search, including hidden files, without index setup.
-rg --hidden -n -S --glob '!.git/**' -- 'parse_config' src tests
+tgrep --no-index --hidden -n -S --glob '!.git/**' -- 'parse_config' src tests
 
 # Literal symbol/value: safest default for user-provided text.
 tgrep --index-path .tgrep-index -F -n -C 2 -- 'OCR_REVIEW_PROGRESS' src tests docs
@@ -192,7 +190,7 @@ applied.
   walks automatically for these options. A positive glob cannot reinclude
   ignored files in indexed mode; use a scan if those files are in scope.
 - Indexes omit non-UTF-8 names and, outside Windows, names containing a
-  backslash, with a warning. Use `--no-index` or `rg` to cover those paths;
+  backslash, with a warning. Use `--no-index` to cover those paths;
   absence in the index does not prove absence from the workspace.
 
 For other flags and mode differences, consult the
