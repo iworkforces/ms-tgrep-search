@@ -18,6 +18,11 @@ terminal-capable agents.
 Search output is discovery evidence, not proof that a behavior is reachable,
 safe, or correct. Inspect the owning code and tests before acting on it.
 
+In OpenCode, the plugin in `plugins/opencode/` adds a `tgrep_search` tool and
+runs the index server for large workspaces. When that tool is listed, use it
+instead of running `tgrep` in the shell. See
+[references/agent-integration.md](references/agent-integration.md).
+
 ## Choose the lightest useful mode
 
 | Situation | Use | Why |
