@@ -118,6 +118,12 @@ an existing server can serve its prior index while reconciling edits. If
 background processes are unreliable, use the on-disk index and rebuild it after
 relevant edits.
 
+The server listens on `127.0.0.1` at a random port and does not authenticate
+its clients, so assume any local process can query it. Index files follow the
+process umask (mode 0644 in a 0755 directory by default): on a shared host keep
+`--index-path` under a private parent directory and do not serve a tree that
+other local users must not read.
+
 ### Search deliberately
 
 Place flags before `--`, then provide the pattern and an explicit root. This
@@ -141,6 +147,10 @@ tgrep --index-path .tgrep-index --json -F -- 'public contract' docs
 
 - Use `-F` for literal user text, symbols, paths, and values; use regex only
   when needed. Use `-S` for smart case.
+- Line numbers print only when stdout is a terminal, and the file name is left
+  out when exactly one file is named, so a captured result needs `-n` and a
+  directory root to read as `path:line:text`. `--vimgrep` and `--json` carry
+  locations regardless.
 - For a broad question, use `-l` first, then search matching files with `-C 2`
   or `-C 3`. Narrow with `-t` or `-g` before truncating output with `-m`.
 - Keep the command's result bounded for the receiving agent: start with a
@@ -155,6 +165,10 @@ tgrep --index-path .tgrep-index --json -F -- 'public contract' docs
   `--match-context N` prints each match with up to N characters on either
   side (it implies `-o`), which keeps hits in minified or very long lines
   readable.
+- A query that matches tens of thousands of lines can spend more time
+  delivering rows than the index saved, so `rg` may finish first. Narrow with a
+  literal, `-t` or `-g`, or start with `-l`, rather than searching a very
+  common token across the whole tree.
 - Use `-q` for a yes/no check, `--files` for an indexed inventory, and
   `--json` or `--vimgrep` for location-aware automation. Preserve stderr and
   the exit code: `0` is a match, `1` is no match, and `2` is an error.
@@ -182,9 +196,10 @@ applied.
 - Current indexes include hidden non-ignored files; `--hidden` exposes them in
   indexed content searches and `--files`, but does not disable ignore rules.
   Git metadata directory subtrees remain excluded from ordinary indexing.
-- `--no-ignore`, non-auto encoding, `-a`/`--text`, `--binary`, `--no-index`,
-  and explicit file arguments bypass the index. Explicit files also bypass
-  glob/type filters: narrow the file list itself when necessary.
+- `--no-ignore`, `-u`/`-uu`/`-uuu`, non-auto encoding, `-a`/`--text`,
+  `--binary`, `--content-eligibility content`, `--no-index`, and explicit file
+  arguments bypass the index. Explicit files also bypass glob/type filters:
+  narrow the file list itself when necessary.
 - For content searches, `--follow`, `--one-file-system`, `--ignore-file`, and
   `--ignore-file-case-insensitive` need `--no-index` to take effect. `--files`
   walks automatically for these options. A positive glob cannot reinclude
@@ -193,7 +208,10 @@ applied.
   backslash, with a warning. Use `--no-index` to cover those paths;
   absence in the index does not prove absence from the workspace.
 
-For other flags and mode differences, consult the
+For multi-line and lookaround patterns, files `tgrep` skips by default, types
+and globs, counts, and output shaping, read
+[advanced search flags](references/advanced-search.md). For other flags and mode
+differences, consult the
 [official CLI documentation](https://github.com/microsoft/tgrep/blob/v1.3.0/README.md)
 rather than assuming complete ripgrep equivalence. Older binaries may reject
 the current index format; a downgrade requires rebuilding with the older
