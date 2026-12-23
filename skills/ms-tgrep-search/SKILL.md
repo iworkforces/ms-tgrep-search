@@ -4,7 +4,7 @@ description: Search a local source tree efficiently with the tgrep trigram index
 license: MIT
 metadata:
   compatibility: Codex, Claude Code, OpenCode, Grok Build, and terminal-capable agents
-  tested_tgrep_version: 1.3.0
+  tested_tgrep_version: 1.3.3
 ---
 
 # tgrep Search
@@ -52,12 +52,13 @@ repeated discovery justifies setup and normal authorization permits it.
    installation instructions in the official
    [microsoft/tgrep repository](https://github.com/microsoft/tgrep): `brew
    install tgrep`, `cargo install --path tgrep-cli --locked` from an official
-   checkout, or a platform-appropriate official GitHub Release. Verify
-   `tgrep --help` afterwards. Do not substitute a similarly named package or an
-   unverified binary. Respect the agent's normal installation and approval
-   boundary. This guidance is checked against tgrep 1.3.0; inspect the installed
-   version/help before using newer modes. Keep an existing package-manager
-   installation under that manager rather than overwriting its executable.
+   checkout (Rust 1.88 or later), or a platform-appropriate official GitHub
+   Release. Verify `tgrep --help` afterwards. Do not substitute a similarly
+   named package or an unverified binary. Respect the agent's normal
+   installation and approval boundary. This guidance is checked against tgrep
+   1.3.3; inspect the installed version/help before using newer modes. Keep an
+   existing package-manager installation under that manager rather than
+   overwriting its executable.
 2. Index only the assigned workspace or another explicitly approved root. An
    index records paths and searchable content-derived data: do not index a home
    directory, credential store, private logs, or unrelated data for convenience,
@@ -114,6 +115,9 @@ tgrep status --index-path .tgrep-index .
 Start a server only when the environment can keep and later stop a background
 process. Record its PID and end only that process when the task is over: there
 is no `stop` subcommand, and the index directory stays behind as a snapshot.
+Send its stderr to a file, not to a pipe. If the reader of that pipe exits, an
+ordinary server stays up but stops following edits and ignores `SIGTERM`, and
+searches answer from the old index without an error.
 Searches that pass the same `--index-path` find the running server on their own
 (`--stats` reports `via server`). A cold or incomplete ordinary server falls
 back to filesystem scans until complete indexed coverage is available; do not
@@ -212,12 +216,16 @@ applied.
 - Indexes omit non-UTF-8 names and, outside Windows, names containing a
   backslash, with a warning. Use `--no-index` to cover those paths;
   absence in the index does not prove absence from the workspace.
+- Before tgrep 1.3.1, one such name anywhere in the tree also stops an ordinary
+  server from reconciling: after a restart it misses files changed while it was
+  down and reports no match for them. `tgrep status` then shows `Last
+  successful reconcile: never`. Upgrade, or use `--no-index` there.
 
 For multi-line and lookaround patterns, files `tgrep` skips by default, types
 and globs, counts, and output shaping, read
 [advanced search flags](references/advanced-search.md). For other flags and mode
 differences, consult the
-[official CLI documentation](https://github.com/microsoft/tgrep/blob/v1.3.0/README.md)
+[official CLI documentation](https://github.com/microsoft/tgrep/blob/v1.3.3/README.md)
 rather than assuming complete ripgrep equivalence. Older binaries may reject
 the current index format; a downgrade requires rebuilding with the older
 binary, preferably in a separate index directory, not deleting shared storage.
