@@ -6,10 +6,10 @@ processes. Ordinary single-root `index`/`serve` remains the default. Sharing
 does not guarantee lower latency: first attachment verifies checkout contents,
 and CRLF or checkout filters can require large private overlays.
 
-This guidance targets tgrep 1.3.0. Read the official
-[managed startup example](https://github.com/microsoft/tgrep/blob/v1.3.0/README.md#managed-shared-lifecycle-opt-in),
-[policy](https://github.com/microsoft/tgrep/blob/v1.3.0/SHARED_WORKTREE_INDEXES.md#managed-policy),
-and [client contract](https://github.com/microsoft/tgrep/blob/v1.3.0/SHARED_WORKTREE_INDEXES.md#managed-client-contract)
+This guidance targets tgrep 1.3.3. Read the official
+[managed startup example](https://github.com/microsoft/tgrep/blob/v1.3.3/README.md#managed-shared-lifecycle-opt-in),
+[policy](https://github.com/microsoft/tgrep/blob/v1.3.3/SHARED_WORKTREE_INDEXES.md#managed-policy),
+and [client contract](https://github.com/microsoft/tgrep/blob/v1.3.3/SHARED_WORKTREE_INDEXES.md#managed-client-contract)
 before configuring an integration. They own request shapes, supported methods,
 budgets and recovery; this skill does not supply another client or policy schema.
 
@@ -60,6 +60,15 @@ extend both. Inspect the verification tier and successful content age in
 full content check and wait for its result. Use a direct scan for a single
 current-disk query.
 
+A pass that needs more private work memory than it was granted fails with
+`reserved-private-memory-exhausted`, and `views.status` reports the count in
+`private_exhaustion`. After three such failures on unchanged inputs, a view that
+is not ready shows `parked: true`: it keeps serving its previous publication,
+and automatic retries wait for new inputs or more memory, apart from an
+occasional full reread under a native watcher. Do not wait for it or repeat
+`views.refresh`. Raise `private_work_bytes` in the policy and allocation, or
+let other work release its memory.
+
 Narrow inventory requests with a subdirectory, `--glob` or `-t` where relevant.
 With a compatible daemon, shared `--files` applies glob and type filters
 before transmitting paths, reducing the response payload.
@@ -73,3 +82,9 @@ after their clients drain. A busy `stop-if-idle` leaves admitted work running.
 Shared storage is not disposable scratch space:
 never recursively delete it as a substitute for managed collection. Collection,
 policy changes and migration require their own applicable authorization.
+
+While storage is over its target, collection can remove an unreferenced
+generation before its grace period ends, and the next attach then rebuilds it in
+full. When an authorized collection makes room for a detached worktree that will
+be attached again, pass its absolute root in the request's `protect` list if
+`hello` advertises `collection-protect`; older daemons reject the field.

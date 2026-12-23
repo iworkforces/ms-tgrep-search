@@ -15,7 +15,9 @@ dependencies. It does four things:
   workspace, which builds a missing index itself.
 
 It uses the OpenCode V2 plugin API and was tested on OpenCode 2.4.5 with tgrep
-1.3.0 on macOS arm64. Other versions may behave differently.
+1.3.0. Loading, the switch from scan to index and shutdown were tested again on
+OpenCode 2.6.7 with tgrep 1.3.3, both times on macOS arm64. Other versions may
+behave differently.
 
 ## Install
 
@@ -35,11 +37,15 @@ this repository.
 }
 ```
 
-Install tgrep 1.3.0 or newer first (`brew install tgrep`). Register the skill
-through the plugin only. A second copy under a skills directory gives OpenCode
-two sources for one skill ID, and it chooses between them by its own
-precedence rules. OpenCode watches only its config directories, so restart it
-after editing `index.js` or `SKILL.md`.
+Install tgrep 1.3.0 or newer first (`brew install tgrep`); 1.3.1 or newer is
+better. On 1.3.0, one file name the index cannot represent (not UTF-8, or
+containing a backslash) keeps the server from reconciling, so every search in
+that workspace stays a scan.
+
+Register the skill through the plugin only. A second copy under a skills
+directory gives OpenCode two sources for one skill ID, and it chooses between
+them by its own precedence rules. OpenCode watches only its config directories,
+so restart it after editing `index.js` or `SKILL.md`.
 
 A copy of this skill under `~/.agents/skills/` or `~/.claude/skills/`, for
 example an older `tgrep-search`, is advertised in every workspace whatever the
@@ -190,5 +196,5 @@ nothing listens. The index files sit in 0700 directories.
 
 tgrep's `install-agent.sh` installs agent hooks for Codex and pi, not for
 OpenCode (see the
-[v1.3.0 README](https://github.com/microsoft/tgrep/blob/v1.3.0/README.md)).
+[v1.3.3 README](https://github.com/microsoft/tgrep/blob/v1.3.3/README.md)).
 This plugin is the OpenCode integration.
