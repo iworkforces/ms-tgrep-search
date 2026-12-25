@@ -122,11 +122,25 @@ an existing server can serve its prior index while reconciling edits. If
 background processes are unreliable, use the on-disk index and rebuild it after
 relevant edits.
 
-The server listens on `127.0.0.1` at a random port and does not authenticate
-its clients, so assume any local process can query it. Index files follow the
-process umask (mode 0644 in a 0755 directory by default): on a shared host keep
-`--index-path` under a private parent directory and do not serve a tree that
-other local users must not read.
+The server listens on `127.0.0.1` at a random port. From 1.3.4 it answers only
+clients that send the credential in `serve.json`, an owner-only file in the
+index directory that is new on every start. `tgrep` sends it automatically;
+never print, copy, commit or share that file. Startup fails if the file cannot
+be made private. The other index files follow the process umask (mode 0644 in a
+0755 directory by default), so on a shared host still keep `--index-path` under
+a private parent directory.
+
+A server older than 1.3.4 answers any local process, and upgrading the binary
+does not replace a server that is already running. Stop it and start it again
+with the new binary. Until then a 1.3.4 client ignores it, warns `ignoring
+incompatible or unsafe serve.json` on stderr and answers from the on-disk index,
+so a recent edit can come back as "no match" with exit `1`. `tgrep status` then
+says `Server: not running` although the old process still holds the storage
+lock, and `index` and `serve` exit `2`. The `pid` field of `serve.json` names
+that process; stop it only if this task owns it, otherwise use `--no-index` and
+report it. An older client falls back the same way in front of a 1.3.4 server.
+Where upstream's `install-agent.sh` set up the Codex or pi adapter, reinstall the
+adapter together with the upgrade, because an older one cannot authenticate.
 
 ### Search deliberately
 
@@ -230,7 +244,8 @@ binary, preferably in a separate index directory, not deleting shared storage.
 Before claiming an absence or editing from a result, confirm that:
 
 - the root and index path are the intended workspace;
-- the index is complete and fresh enough for the claim;
+- the index is complete and fresh enough for the claim, and stderr did not say
+  that a server was ignored or unavailable;
 - filters and ignore rules did not exclude relevant files; and
 - the owning implementation and relevant tests were inspected, not merely a
   matching line.
