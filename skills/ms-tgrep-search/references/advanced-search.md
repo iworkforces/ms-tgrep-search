@@ -2,8 +2,8 @@
 
 Read this when the flags in `SKILL.md` do not cover a query: a pattern that
 spans lines, a file `tgrep` skipped, ignored or hidden paths, counts, or output
-shaping. The examples were run on tgrep 1.3.3 in a scratch tree. The official
-[CLI documentation](https://github.com/microsoft/tgrep/blob/v1.3.3/README.md#cli-flags)
+shaping. The examples were run on tgrep 1.3.4 in a scratch tree. The official
+[CLI documentation](https://github.com/microsoft/tgrep/blob/v1.3.4/README.md#cli-flags)
 owns the full flag list.
 
 `tgrep` rejects a flag it does not implement (exit `2`, `unexpected argument
