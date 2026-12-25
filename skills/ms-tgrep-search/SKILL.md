@@ -176,6 +176,13 @@ tgrep --index-path .tgrep-index --json -F -- 'public contract' docs
   locations regardless.
 - For a broad question, use `-l` first, then search matching files with `-C 2`
   or `-C 3`. Narrow with `-t` or `-g` before truncating output with `-m`.
+- A glob with a `/` before its end is relative to the current directory, not to
+  the searched path: from the workspace root write
+  `-g 'src/api/**' -- PATTERN src`. Start the glob with `**/` to match at any
+  depth or outside the current directory. Before 1.3.4 it was relative to the
+  searched path, so an old command can now match nothing, or stop excluding what
+  it excluded, without an error. A `/` only at the end, as in `!build/`, limits
+  the glob to directories and still matches at any depth.
 - Keep the command's result bounded for the receiving agent: start with a
   narrow root or `-l`, then inspect selected locations. Do not solve broad
   output by silently dropping arbitrary matches.
@@ -251,7 +258,7 @@ Before claiming an absence or editing from a result, confirm that:
 - the root and index path are the intended workspace;
 - the index is complete and fresh enough for the claim, and stderr did not say
   that a server was ignored or unavailable;
-- filters and ignore rules did not exclude relevant files; and
+- filters, globs and ignore rules did not exclude relevant files; and
 - the owning implementation and relevant tests were inspected, not merely a
   matching line.
 

@@ -48,6 +48,20 @@ tgrep --index-path .tgrep-index -n -- 'parse_(?=config)' src
 - `-T` and `-t` apply in order: `-T rust -t rust` searches Rust, while
   `-t rust -T rust` searches nothing. `--type-list` prints the names, and
   `--type-add 'cfg:*.toml' -t cfg` defines one for the run.
+- A glob without a `/` matches a name at any depth, and so does one whose only
+  `/` is at the end, which limits it to directories. A `/` anywhere else makes
+  the glob relative to the current directory, whatever path is searched. From
+  the workspace root:
+
+  | Command | 1.3.4 | Before 1.3.4 |
+  | --- | --- | --- |
+  | `-g 'src/deep/*.rs' -- foo src` | searches `src/deep` | matches nothing |
+  | `-g 'deep/*.rs' -- foo src` | matches nothing | searches `src/deep` |
+  | `-g '!deep/**' -- foo src` | excludes nothing | excludes `src/deep` |
+  | `-g '**/deep/**' -- foo src` | searches `src/deep` | searches `src/deep` |
+
+  `**/` works the same before and after 1.3.4, also for a path outside the
+  current directory.
 - `-g` is case-sensitive: `-g '*.md'` misses `GUIDE.MD`. Use `--iglob '*.md'`
   or `--glob-case-insensitive`.
 - `-u` stops honoring ignore files, `-uu` also searches hidden files, `-uuu`
