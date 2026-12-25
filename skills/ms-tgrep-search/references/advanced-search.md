@@ -10,6 +10,12 @@ owns the full flag list.
 ... found`) instead of ignoring it. Treat that as a real gap and run the query
 with `rg`; do not substitute a similar-looking flag.
 
+From 1.3.4 a search flag can be repeated, and the last of several that override
+each other wins: `-n -N` prints no line numbers, and `-l --json` prints JSON
+while `--json -l` prints names. Older versions reject a second switch or
+single-value flag, such as `-n -n`, with exit `2` and let `-l` or `-c` win over
+`--json` in any order. `-e`, `-g`, `-t` and `-u` add up in every version.
+
 ## Index or scan
 
 On a large tree the cost of a query depends on whether the index still narrows
