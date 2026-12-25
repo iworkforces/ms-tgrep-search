@@ -191,7 +191,10 @@ tgrep --index-path .tgrep-index --json -F -- 'public contract' docs
   that file is reported in full, so the output can run well past N lines and
   nothing in it says the search was cut short. Treat it as a sample and narrow
   the query instead of reading it as complete. It cannot be combined with `-l`,
-  `--files-without-match`, `-c`, `--count-matches`, `-q` or `--files`.
+  `--files-without-match`, `-c`, `--count-matches`, `-q` or `--files`. A
+  list of files or counts can go through `head`: from 1.3.4 the early close is
+  quiet and `tgrep` exits `0`, while older versions report a broken pipe and
+  exit `2`.
   `--match-context N` prints each match with up to N characters on either
   side (it implies `-o`), which keeps hits in minified or very long lines
   readable.
