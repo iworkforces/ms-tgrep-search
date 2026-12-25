@@ -96,7 +96,10 @@ tgrep count-files .
 
 ## Output
 
-- `--vimgrep` prints `file:line:col:text`, one row per match.
+- `--vimgrep` prints `file:line:col:text`, one row per match. From 1.3.4 it
+  obeys the other output flags: `--no-filename`, `-N` and `--no-column` each
+  drop a field, `-v` rows have no column, and `-M N` replaces the text of a
+  longer line with a note. Leave them out when a tool parses the rows.
 - `-0` with `-l` ends each file name with a NUL byte for `xargs -0`.
 - `--heading` groups rows under the file name, `--trim` strips leading
   whitespace, and `-o --column -n` prints only the matched text with its line
