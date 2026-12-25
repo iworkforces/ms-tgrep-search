@@ -112,7 +112,7 @@ process. Record its PID and end only that process when the task is over: there
 is no `stop` subcommand, and the index directory stays behind as a snapshot.
 Send its stderr to a file, not to a pipe. If the reader of that pipe exits, an
 ordinary server stays up but stops following edits and ignores `SIGTERM`, and
-searches answer from the old index without an error.
+searches answer from the old index with only a notice on stderr.
 Searches that pass the same `--index-path` find the running server on their own
 (`--stats` reports `via server`). A cold or incomplete ordinary server falls
 back to filesystem scans until complete indexed coverage is available; do not
