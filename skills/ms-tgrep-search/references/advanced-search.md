@@ -2,13 +2,19 @@
 
 Read this when the flags in `SKILL.md` do not cover a query: a pattern that
 spans lines, a file `tgrep` skipped, ignored or hidden paths, counts, or output
-shaping. The examples were run on tgrep 1.3.3 in a scratch tree. The official
-[CLI documentation](https://github.com/microsoft/tgrep/blob/v1.3.3/README.md#cli-flags)
+shaping. The examples were run on tgrep 1.3.4 in a scratch tree. The official
+[CLI documentation](https://github.com/microsoft/tgrep/blob/v1.3.4/README.md#cli-flags)
 owns the full flag list.
 
 `tgrep` rejects a flag it does not implement (exit `2`, `unexpected argument
 ... found`) instead of ignoring it. Treat that as a real gap and run the query
 with `rg`; do not substitute a similar-looking flag.
+
+From 1.3.4 a search flag can be repeated, and the last of several that override
+each other wins: `-n -N` prints no line numbers, and `-l --json` prints JSON
+while `--json -l` prints names. Older versions reject a second switch or
+single-value flag, such as `-n -n`, with exit `2` and let `-l` or `-c` win over
+`--json` in any order. `-e`, `-g`, `-t` and `-u` add up in every version.
 
 ## Index or scan
 
@@ -29,6 +35,11 @@ index; add `--multiline-dotall` when `.` must cross newlines. Lookaround and
 backreferences already work without `-P`; `-P` is accepted and keeps the index,
 while `--engine default` rejects lookaround with exit `2`.
 
+A pattern that starts with a dash works after `--` or as `--regexp=-foo` in any
+version. The separate form `-e -foo` needs 1.3.4, where `-e`, `-f` and `-r` take
+the next argument as their value even if it looks like a flag: `-r -n` replaces
+each match with `-n`.
+
 ```bash
 tgrep --index-path .tgrep-index -U -n -- 'struct Config \{\n\s+pub name' src
 tgrep --index-path .tgrep-index -n -- 'parse_(?=config)' src
@@ -48,6 +59,20 @@ tgrep --index-path .tgrep-index -n -- 'parse_(?=config)' src
 - `-T` and `-t` apply in order: `-T rust -t rust` searches Rust, while
   `-t rust -T rust` searches nothing. `--type-list` prints the names, and
   `--type-add 'cfg:*.toml' -t cfg` defines one for the run.
+- A glob without a `/` matches a name at any depth, and so does one whose only
+  `/` is at the end, which limits it to directories. A `/` anywhere else makes
+  the glob relative to the current directory, whatever path is searched. From
+  the workspace root:
+
+  | Command | 1.3.4 | Before 1.3.4 |
+  | --- | --- | --- |
+  | `-g 'src/deep/*.rs' -- foo src` | searches `src/deep` | matches nothing |
+  | `-g 'deep/*.rs' -- foo src` | matches nothing | searches `src/deep` |
+  | `-g '!deep/**' -- foo src` | excludes nothing | excludes `src/deep` |
+  | `-g '**/deep/**' -- foo src` | searches `src/deep` | searches `src/deep` |
+
+  `**/` works the same before and after 1.3.4, also for a path outside the
+  current directory.
 - `-g` is case-sensitive: `-g '*.md'` misses `GUIDE.MD`. Use `--iglob '*.md'`
   or `--glob-case-insensitive`.
 - `-u` stops honoring ignore files, `-uu` also searches hidden files, `-uuu`
@@ -71,7 +96,10 @@ tgrep count-files .
 
 ## Output
 
-- `--vimgrep` prints `file:line:col:text`, one row per match.
+- `--vimgrep` prints `file:line:col:text`, one row per match. From 1.3.4 it
+  obeys the other output flags: `--no-filename`, `-N` and `--no-column` each
+  drop a field, `-v` rows have no column, and `-M N` replaces the text of a
+  longer line with a note. Leave them out when a tool parses the rows.
 - `-0` with `-l` ends each file name with a NUL byte for `xargs -0`.
 - `--heading` groups rows under the file name, `--trim` strips leading
   whitespace, and `-o --column -n` prints only the matched text with its line

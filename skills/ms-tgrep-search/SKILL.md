@@ -4,7 +4,7 @@ description: Search a local source tree efficiently with the tgrep trigram index
 license: MIT
 metadata:
   compatibility: Codex, Claude Code, OpenCode, Grok Build, and terminal-capable agents
-  tested_tgrep_version: 1.3.3
+  tested_tgrep_version: 1.3.4
 ---
 
 # tgrep Search
@@ -17,11 +17,6 @@ terminal-capable agents.
 
 Search output is discovery evidence, not proof that a behavior is reachable,
 safe, or correct. Inspect the owning code and tests before acting on it.
-
-In OpenCode, the plugin in `plugins/opencode/` adds a `tgrep_search` tool and
-runs the index server for large workspaces. When that tool is listed, use it
-instead of running `tgrep` in the shell. See
-[references/agent-integration.md](references/agent-integration.md).
 
 ## Choose the lightest useful mode
 
@@ -56,7 +51,7 @@ repeated discovery justifies setup and normal authorization permits it.
    Release. Verify `tgrep --help` afterwards. Do not substitute a similarly
    named package or an unverified binary. Respect the agent's normal
    installation and approval boundary. This guidance is checked against tgrep
-   1.3.3; inspect the installed version/help before using newer modes. Keep an
+   1.3.4; inspect the installed version/help before using newer modes. Keep an
    existing package-manager installation under that manager rather than
    overwriting its executable.
 2. Index only the assigned workspace or another explicitly approved root. An
@@ -70,6 +65,11 @@ repeated discovery justifies setup and normal authorization permits it.
      When repository hygiene changes are authorized, ignore the chosen path
      in `.gitignore` and an existing `.dockerignore` so it is not published or
      sent to Docker builds.
+   - From 1.3.4, `index` and `serve` exit `2` when an index file is a symlink
+     or the index directory is reached through a symlink inside the repository:
+     pass the real directory to `--index-path`. They also refuse to overwrite a
+     hard-linked index file, as in a checkout copied with `cp -al`: delete the
+     copy's own index directory and rebuild it.
    - For read-only work, personal-agent tasks, or tasks without authorization to
      edit ignore files, use an agent-private temporary directory through
      `--index-path`. Do not modify repository configuration merely to search.
@@ -117,7 +117,7 @@ process. Record its PID and end only that process when the task is over: there
 is no `stop` subcommand, and the index directory stays behind as a snapshot.
 Send its stderr to a file, not to a pipe. If the reader of that pipe exits, an
 ordinary server stays up but stops following edits and ignores `SIGTERM`, and
-searches answer from the old index without an error.
+searches answer from the old index with only a notice on stderr.
 Searches that pass the same `--index-path` find the running server on their own
 (`--stats` reports `via server`). A cold or incomplete ordinary server falls
 back to filesystem scans until complete indexed coverage is available; do not
@@ -127,11 +127,25 @@ an existing server can serve its prior index while reconciling edits. If
 background processes are unreliable, use the on-disk index and rebuild it after
 relevant edits.
 
-The server listens on `127.0.0.1` at a random port and does not authenticate
-its clients, so assume any local process can query it. Index files follow the
-process umask (mode 0644 in a 0755 directory by default): on a shared host keep
-`--index-path` under a private parent directory and do not serve a tree that
-other local users must not read.
+The server listens on `127.0.0.1` at a random port. From 1.3.4 it answers only
+clients that send the credential in `serve.json`, an owner-only file in the
+index directory that is new on every start. `tgrep` sends it automatically;
+never print, copy, commit or share that file. Startup fails if the file cannot
+be made private. The other index files follow the process umask (mode 0644 in a
+0755 directory by default), so on a shared host still keep `--index-path` under
+a private parent directory.
+
+A server older than 1.3.4 answers any local process, and upgrading the binary
+does not replace a server that is already running. Stop it and start it again
+with the new binary. Until then a 1.3.4 client ignores it, warns `ignoring
+incompatible or unsafe serve.json` on stderr and answers from the on-disk index,
+so a recent edit can come back as "no match" with exit `1`. `tgrep status` then
+says `Server: not running` although the old process still holds the storage
+lock, and `index` and `serve` exit `2`. The `pid` field of `serve.json` names
+that process; stop it only if this task owns it, otherwise use `--no-index` and
+report it. An older client falls back the same way in front of a 1.3.4 server.
+Where upstream's `install-agent.sh` set up the Codex or pi adapter, reinstall the
+adapter together with the upgrade, because an older one cannot authenticate.
 
 ### Search deliberately
 
@@ -141,7 +155,7 @@ prevents an accidental subcommand when searching for words such as `index` or
 
 ```bash
 # Small or one-off search, including hidden files, without index setup.
-tgrep --no-index --hidden -n -S --glob '!.git/**' -- 'parse_config' src tests
+tgrep --no-index --hidden -n -S --glob '!**/.git/**' -- 'parse_config' src tests
 
 # Literal symbol/value: safest default for user-provided text.
 tgrep --index-path .tgrep-index -F -n -C 2 -- 'OCR_REVIEW_PROGRESS' src tests docs
@@ -162,6 +176,13 @@ tgrep --index-path .tgrep-index --json -F -- 'public contract' docs
   locations regardless.
 - For a broad question, use `-l` first, then search matching files with `-C 2`
   or `-C 3`. Narrow with `-t` or `-g` before truncating output with `-m`.
+- A glob with a `/` before its end is relative to the current directory, not to
+  the searched path: from the workspace root write
+  `-g 'src/api/**' -- PATTERN src`. Start the glob with `**/` to match at any
+  depth or outside the current directory. Before 1.3.4 it was relative to the
+  searched path, so an old command can now match nothing, or stop excluding what
+  it excluded, without an error. A `/` only at the end, as in `!build/`, limits
+  the glob to directories and still matches at any depth.
 - Keep the command's result bounded for the receiving agent: start with a
   narrow root or `-l`, then inspect selected locations. Do not solve broad
   output by silently dropping arbitrary matches.
@@ -170,7 +191,10 @@ tgrep --index-path .tgrep-index --json -F -- 'public contract' docs
   that file is reported in full, so the output can run well past N lines and
   nothing in it says the search was cut short. Treat it as a sample and narrow
   the query instead of reading it as complete. It cannot be combined with `-l`,
-  `--files-without-match`, `-c`, `--count-matches`, `-q` or `--files`.
+  `--files-without-match`, `-c`, `--count-matches`, `-q` or `--files`. A
+  list of files or counts can go through `head`: from 1.3.4 the early close is
+  quiet and `tgrep` exits `0`, while older versions report a broken pipe and
+  exit `2`.
   `--match-context N` prints each match with up to N characters on either
   side (it implies `-o`), which keeps hits in minified or very long lines
   readable.
@@ -225,7 +249,7 @@ For multi-line and lookaround patterns, files `tgrep` skips by default, types
 and globs, counts, and output shaping, read
 [advanced search flags](references/advanced-search.md). For other flags and mode
 differences, consult the
-[official CLI documentation](https://github.com/microsoft/tgrep/blob/v1.3.3/README.md)
+[official CLI documentation](https://github.com/microsoft/tgrep/blob/v1.3.4/README.md)
 rather than assuming complete ripgrep equivalence. Older binaries may reject
 the current index format; a downgrade requires rebuilding with the older
 binary, preferably in a separate index directory, not deleting shared storage.
@@ -235,8 +259,9 @@ binary, preferably in a separate index directory, not deleting shared storage.
 Before claiming an absence or editing from a result, confirm that:
 
 - the root and index path are the intended workspace;
-- the index is complete and fresh enough for the claim;
-- filters and ignore rules did not exclude relevant files; and
+- the index is complete and fresh enough for the claim, and stderr did not say
+  that a server was ignored or unavailable;
+- filters, globs and ignore rules did not exclude relevant files; and
 - the owning implementation and relevant tests were inspected, not merely a
   matching line.
 
