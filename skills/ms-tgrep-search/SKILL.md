@@ -155,7 +155,7 @@ prevents an accidental subcommand when searching for words such as `index` or
 
 ```bash
 # Small or one-off search, including hidden files, without index setup.
-tgrep --no-index --hidden -n -S --glob '!.git/**' -- 'parse_config' src tests
+tgrep --no-index --hidden -n -S --glob '!**/.git/**' -- 'parse_config' src tests
 
 # Literal symbol/value: safest default for user-provided text.
 tgrep --index-path .tgrep-index -F -n -C 2 -- 'OCR_REVIEW_PROGRESS' src tests docs
