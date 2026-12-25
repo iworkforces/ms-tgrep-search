@@ -35,6 +35,11 @@ index; add `--multiline-dotall` when `.` must cross newlines. Lookaround and
 backreferences already work without `-P`; `-P` is accepted and keeps the index,
 while `--engine default` rejects lookaround with exit `2`.
 
+A pattern that starts with a dash works after `--` or as `--regexp=-foo` in any
+version. The separate form `-e -foo` needs 1.3.4, where `-e`, `-f` and `-r` take
+the next argument as their value even if it looks like a flag: `-r -n` replaces
+each match with `-n`.
+
 ```bash
 tgrep --index-path .tgrep-index -U -n -- 'struct Config \{\n\s+pub name' src
 tgrep --index-path .tgrep-index -n -- 'parse_(?=config)' src
