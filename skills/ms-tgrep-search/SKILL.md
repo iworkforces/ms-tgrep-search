@@ -65,6 +65,11 @@ repeated discovery justifies setup and normal authorization permits it.
      When repository hygiene changes are authorized, ignore the chosen path
      in `.gitignore` and an existing `.dockerignore` so it is not published or
      sent to Docker builds.
+   - From 1.3.4, `index` and `serve` exit `2` when an index file is a symlink
+     or the index directory is reached through a symlink inside the repository:
+     pass the real directory to `--index-path`. They also refuse to overwrite a
+     hard-linked index file, as in a checkout copied with `cp -al`: delete the
+     copy's own index directory and rebuild it.
    - For read-only work, personal-agent tasks, or tasks without authorization to
      edit ignore files, use an agent-private temporary directory through
      `--index-path`. Do not modify repository configuration merely to search.
